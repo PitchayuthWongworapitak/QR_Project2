@@ -106,11 +106,12 @@ function manualSubmit() {
 }
 
 function createAPIBody(map) {
+    const tag30 = map.get("30");
     const body = {};
-    body["BillerNo"] = map.get("30")?.get("00");
-    body["Ref1"] = map.get("30")?.get("01");
-    body["Ref2"] = map.get("30")?.get("02");
-    body["QRId"] = map.get("62").get("07")
+    body["BillerNo"] = tag30?.get("01");          // 15-char Biller ID
+    body["Ref1"] = tag30?.get("02");              // e.g. UNLOCKLILYWHITE
+    body["Ref2"] = tag30?.get("03");              // optional
+    body["QRId"] = map.get("62")?.get("07");      // Ref 3 (no crash if the QR has no tag 62)
     body["Amount"] = map.get("54");
     body["ResultCode"] = "000";
     body["ResultDesc"] = "Successful";

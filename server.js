@@ -1,11 +1,16 @@
 require("dotenv").config;
 const config = require('./config');
 const express = require("express");
+const morgan = require("morgan");
+const fs = require("fs");
 const path = require("path");
 const crc = require("crc");
 const { createClient } = require("@supabase/supabase-js");
 
+const actions = {}; 
+
 const app = express();
+app.use(morgan("dev"));
 
 const PORT = 3000;
 
@@ -30,6 +35,8 @@ function shallowEqual(a, b) {
     return keysA.every(key => a[key] === b[key]);
 }
 
+const accessLogStream = fs.createWriteStream(path.join(__dirname, "access.log"), { flags: "a" });
+app.use(morgan("combined",{ stream: accessLogStream }));
 
 function getFormattedDate() {
     const date = new Date();
@@ -204,6 +211,38 @@ app.post("/api/test-outside-URL", async (req, res) => {
     // Add your logic here to test the outside URL
 });
 
+app.post("/api/action", (req, res) => {
+    const code = req.body.code;
+    const action = code ? parseQR(code)["30"]?.["02"] : null;   // Ref 1
+
+    if (!action || !/^[A-Z0-9]{1,20}$/.test(action)) {
+        res.status(400).json({ error: "Invalid action" });
+        return;
+    }
+    if (actions[code]) {
+        res.status(409).json({ error: "Already used" });
+        return;
+    }
+    actions[code] = { action: action, status: true };
+    console.log(`Received action: ${action} for ${code}`);
+    res.json({ success: true, message: `Action ${action} received` });
+});
+
+app.get("/api/actions/:code", (req, res) => {
+    const entry = actions[req.params.code];
+    res.json({ action: entry?.action ?? null, OK: entry?.status === "ready" });
+});
+
+app.post("/api/action/:code/done", (req, res) => {
+    const entry = actions[req.params.code];
+    if (!entry || entry.status !== "ready") {
+        res.status(404).json({ error: "Nothing to finish" });
+        return;
+    }
+    entry.status = "done";
+    res.json({ success: true });
+});
+
 app.post("/api/hello-world", (req, res) => {
     console.log(req.body);
     const senderName = `${req.body.firstName || "World"} ${req.body.lastName || ""}`.trim();
@@ -238,8 +277,6 @@ app.post("/api/credit-notification", (req, res) => {
         ResDesc: responseDesc,
         TransDate: getFormattedDate2(),
     });
-
-
 });
 
 app.post("/api/test-outside-URL", async (req, res) => {
