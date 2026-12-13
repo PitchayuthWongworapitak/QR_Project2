@@ -10,6 +10,8 @@ const { createClient } = require("@supabase/supabase-js");
 const actions = {}; 
 
 const app = express();
+const cors = require("cors");
+app.use(cors());
 app.use(morgan("dev"));
 
 const PORT = 3000;
