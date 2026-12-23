@@ -72,42 +72,87 @@ function getFormattedDate2() {
     );
 }
 
-
 app.post("/api/create", async (req, res) => {
-    let code;
-    let checkSum;
-    let INFO;
-    do {
-        checkSum = crc.crc16ccitt(req.body.string || "").toString(16).toUpperCase().padStart(4, "0");
-        code = (req.body.string || "") + checkSum;
-        INFO = req.body.info;
-    } while (sessions[code]);
+    try {
+        const { string, info: INFO } = req.body || {};
 
-    const { data, error } = await supabase.from("QRCode").insert({
-        qrString: code,
-        expiredAt: INFO.ExpDate,
-        amount: INFO.Amount,
-        status: "Pending"
-    })
+        if (
+            typeof string !== "string" ||
+            !string.trim() ||
+            !INFO ||
+            typeof INFO !== "object" ||
+            Array.isArray(INFO)
+        ) {
+            return res.status(400).json({
+                error: "Invalid request body"
+            });
+        }
 
-    if (error) {
-        console.error(error);
-    } else {
-        console.log(data);
+        const amount = INFO.Amount;
+
+        if (
+            !["string", "number"].includes(typeof amount) ||
+            !/^\d+(\.\d{1,2})?$/.test(String(amount)) ||
+            !Number.isFinite(Number(amount)) ||
+            Number(amount) <= 0
+        ) {
+            return res.status(400).json({
+                error: "Invalid payment amount"
+            });
+        }
+
+        const expiredAt = new Date(INFO.ExpDate);
+
+        if (
+            !INFO.ExpDate ||
+            !Number.isFinite(expiredAt.getTime()) ||
+            expiredAt.getTime() <= Date.now()
+        ) {
+            return res.status(400).json({
+                error: "Invalid expiration date"
+            });
+        }
+
+        const checkSum = crc.crc16ccitt(string)
+            .toString(16)
+            .toUpperCase()
+            .padStart(4, "0");
+
+        const code = string + checkSum;
+
+        const { error } = await supabase
+            .from("QRCode")
+            .insert({
+                qrString: code,
+                expiredAt: expiredAt.toISOString(),
+                amount: amount,
+                status: "Pending"
+            });
+
+        if (error) {
+            if (error.code === "23505") {
+                return res.status(409).json({
+                    error: "QR code already exists"
+                });
+            }
+
+            console.error("QR insertion failed:", error);
+
+            return res.status(500).json({
+                error: "Database insertion failed"
+            });
+        }
+
+        return res.status(200).json({ code });
+
+    } catch (error) {
+        console.error("QR creation failed:", error);
+
+        return res.status(500).json({
+            error: "Internal server error"
+        });
     }
-
-    sessions[code] = {
-        matched: false,
-        name: null,
-        info: INFO
-    };
-
-    console.log(`Created session for code: ${code}`);
-
-    res.json({
-        code: code
-    });
-})
+});
 
 app.post("/api/submit", async (req, res) => {
     const code = req.body;

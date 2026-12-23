@@ -102,7 +102,7 @@ function manualSubmit() {
     const qrString = document.getElementById("qr-string").value;
     theMap = readQRString(qrString);
     //creditNotification(theMap);
-    document.getElementById("payButton").innerHTML = `<button onClick="creditNotification(theMap)">Pay</button>`
+    document.getElementById("payButton").innerHTML = `<button onClick="creditNotification(theMap)">Proceed</button>`
 }
 
 function createAPIBody(map) {
@@ -121,14 +121,22 @@ function createAPIBody(map) {
 
 async function creditNotification(map) {
     const body = createAPIBody(map);
-    const response = await fetch("/api/credit-info", {
+    // const response = await fetch("/api/credit-info", {
+    //     method: "POST",
+    //     headers: {
+    //         "Content-Type": "application/json; charset=UTF-8",
+    //         "Service-Name": "credit-notification",
+    //         "Request-Datetime": new Date().toISOString().replace(/[-:]/g, "").split(".")[0],
+    //     },
+    //     body: JSON.stringify({ theCode: theCode, mainInfo: body })
+    // });
+
+    const response = await fetch("/api/action", {
         method: "POST",
         headers: {
             "Content-Type": "application/json; charset=UTF-8",
-            "Service-Name": "credit-notification",
-            "Request-Datetime": new Date().toISOString().replace(/[-:]/g, "").split(".")[0],
         },
-        body: JSON.stringify({ theCode: theCode, mainInfo: body })
+        body: JSON.stringify({ code: body["Ref1"] })
     });
     const data = await response.json();
     console.log(JSON.stringify(data));
@@ -144,7 +152,9 @@ domReady(function () {
         alert("You Qr is : " + decodeText, decodeResult);
         document.getElementById("qr-string").value = decodeText;
         theMap = readQRString(decodeText);
-        document.getElementById("payButton").innerHTML = `<button onClick="creditNotification(theMap)">Pay</button>`
+        console.log(theMap);
+        const Ref2 = theMap.get("30")?.get("03");
+        document.getElementById("payButton").innerHTML = `<button onClick="creditNotification(theMap)">Proceed</button>`
         //creditNotification(theMap);
     }
 
