@@ -7,7 +7,7 @@ const path = require("path");
 const crc = require("crc");
 const { createClient } = require("@supabase/supabase-js");
 
-const actions = {}; 
+const actions = {};
 
 const app = express();
 const cors = require("cors");
@@ -38,7 +38,7 @@ function shallowEqual(a, b) {
 }
 
 const accessLogStream = fs.createWriteStream(path.join(__dirname, "access.log"), { flags: "a" });
-app.use(morgan("combined",{ stream: accessLogStream }));
+app.use(morgan("combined", { stream: accessLogStream }));
 
 function getFormattedDate() {
     const date = new Date();
@@ -220,20 +220,8 @@ app.post("/api/credit-info", async (req, res) => {
     res.json({ ResCode: successCode, ResDesc: successMsg, TransDate: "" + new Date().toISOString().replace(/[-:]/g, "").split(".")[0] })
 
 })
-app.get("/api/status/:code", async (req, res) => {
-    const code = req.params.code;
-    // Hi
-    // console.log(`Checking status for code: ${code}`);
-    const isMatched = await supabase.from("QRCode").select("*").eq("qrString", code).single();
-    if (isMatched.data && isMatched.data.status === "Paid") {
-        res.json({ matched: true, name: isMatched.data.name || null });
-        return;
-    }
-    res.json({
-        matched: sessions[code] ? sessions[code].matched : false,
-        name: sessions[code] ? sessions[code].name : null
-    });
-});
+
+app.get("/api/status/:code", require("./qr-status.cjs")(supabase));
 
 app.get("/api/sessions", (req, res) => {
     res.json(sessions);
@@ -253,26 +241,36 @@ app.post("/api/test-outside-URL", async (req, res) => {
     const { url } = req.body; // Get the URL from the request body
     const response = await fetch(url);
     const data = await response.json();
-    
+
     console.log("Test Outside URL Response:", data);
     // Add your logic here to test the outside URL
 });
 
 app.post("/api/action", (req, res) => {
-    const code = req.body.code;
-    const action = code ? parseQR(code)["30"]?.["02"] : null;   // Ref 1
+    const action = req.body?.code;
 
-    if (!action || !/^[A-Z0-9]{1,20}$/.test(action)) {
-        res.status(400).json({ error: "Invalid action" });
-        return;
+    if (typeof action !== "string" ||
+        !/^[A-Z0-9]{1,20}$/.test(action)) {
+        return res.status(400).json({
+            error: "Invalid action"
+        });
     }
-    if (actions[code]) {
-        res.status(409).json({ error: "Already used" });
-        return;
+
+    if (actions[action]) {
+        return res.status(409).json({
+            error: "Already used"
+        });
     }
-    actions[code] = { action: action, status: true };
-    console.log(`Received action: ${action} for ${code}`);
-    res.json({ success: true, message: `Action ${action} received` });
+
+    actions[action] = {
+        action,
+        status: "ready"
+    };
+
+    return res.json({
+        success: true,
+        message: `Action ${action} received`
+    });
 });
 
 app.get("/api/actions/:code", (req, res) => {
@@ -294,7 +292,7 @@ app.post("/api/hello-world", (req, res) => {
     console.log(req.body);
     const senderName = `${req.body.firstName || "World"} ${req.body.lastName || ""}`.trim();
     console.log(`Received request from: ${senderName}`);
-    res.json({ message: `Hello, ${senderName}!`});
+    res.json({ message: `Hello, ${senderName}!` });
 });
 
 app.post("/api/credit-notification", (req, res) => {
@@ -314,7 +312,7 @@ app.post("/api/credit-notification", (req, res) => {
 
     res.set({
         "Content-Type": "application/json; charset=UTF-8",
-        "Service-Name":"credit-notification",
+        "Service-Name": "credit-notification",
         "Request-Datetime": getFormattedDate(),
     })
 
@@ -330,7 +328,7 @@ app.post("/api/test-outside-URL", async (req, res) => {
     const { url } = req.body;
     const response = await fetch(url);
     const data = await response.json();
-    
+
     console.log("Test Outside URL Response:", data);
     res.json({ success: true, data: data });
 });
