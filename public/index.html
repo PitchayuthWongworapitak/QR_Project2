@@ -569,7 +569,7 @@
                 return;
             }
 
-            if (!reponse.ok || !data.code) {
+            if (!response.ok || !data.code) {
                 currentCode = "";
                 document.getElementById("qrcode").replaceChildren();
                 alert(data.error || "Failed to generate QR code.");
@@ -607,7 +607,7 @@
             console.log("Test Outside URL Response:", data);
         }
 
-        async function checkStatus() {
+        async function checkStatus(version) {
             if (!currentCode || version !== pollingVersion) {
                 return;
             }
