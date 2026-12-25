@@ -121,25 +121,37 @@ function createAPIBody(map) {
 
 async function creditNotification(map) {
     const body = createAPIBody(map);
-    // const response = await fetch("/api/credit-info", {
-    //     method: "POST",
-    //     headers: {
-    //         "Content-Type": "application/json; charset=UTF-8",
-    //         "Service-Name": "credit-notification",
-    //         "Request-Datetime": new Date().toISOString().replace(/[-:]/g, "").split(".")[0],
-    //     },
-    //     body: JSON.stringify({ theCode: theCode, mainInfo: body })
-    // });
 
-    const response = await fetch("/api/action", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json; charset=UTF-8",
-        },
-        body: JSON.stringify({ code: body["Ref1"] })
-    });
-    const data = await response.json();
-    console.log(JSON.stringify(data));
+    try {
+        const response = await fetch("/api/credit-info", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json; charset=UTF-8",
+                "Service-Name": "credit-notification",
+                "Request-Datetime": new Date().toISOString()
+                    .replace(/[-:]/g, "")
+                    .split(".")[0]
+            },
+            body: JSON.stringify({
+                theCode: theCode,
+                mainInfo: body
+            })
+        });
+
+        const data = await response.json();
+
+        console.log(data);
+
+        if (response.ok && data.ResCode === "0000") {
+            alert("Payment successful!");
+        } else {
+            alert(data.ResDesc || "Payment failed.");
+        }
+
+    } catch (error) {
+        console.error(error);
+        alert("Cannot connect to server.");
+    }
 }
 
 async function submitInfo() {

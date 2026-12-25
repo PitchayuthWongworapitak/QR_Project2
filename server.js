@@ -179,45 +179,53 @@ app.post("/api/submit", async (req, res) => {
     }
 });
 app.post("/api/credit-info", async (req, res) => {
-    const code = req.body.theCode;
+    const code = req.body?.theCode;
     console.log(code);
-    const creditInfo = req.body.mainInfo;
+    const creditInfo = req.body?.mainInfo;
 
-    const database = await supabase.from("QRCode")
-
-    console.log("Sent credit info:", creditInfo);
-
-    const alreadyScanned = await database.select("*").eq("qrString", code).single();
-    if (alreadyScanned.data && alreadyScanned.data.status === "Paid") {
-        console.log("Code has already been used!");
-        res.json({ success: false, message: "Code has already been used" });
-        return;
+    if (!code || !creditInfo) {
+        return res.status(400).json({
+            ResCode: "9999",
+            ResDesc: "Invalid request"
+        });
     }
 
-    const { data, error } = await database.update({ status: "Paid" }).eq("qrString", code);
-    console.log("Database update result:", data, error);
-    if (error) {
+    try {
+        const { data, error } = await supabase
+            .from("QRCode")
+            .update({ status: "Paid" })
+            .eq("qrString", code)
+            .eq("status", "Pending")
+            .eq("amount", Number(creditInfo.Amount))
+            .gt("expiredAt", new Date().toISOString())
+            .select("status")
+            .maybeSingle();
+
+        if (error) throw error;
+
+        if (!data) {
+            return res.status(409).json({
+                ResCode: "9999",
+                ResDesc: "Invalid, expired or already paid QR code"
+            });
+        }
+
+        return res.json({
+            ResCode: "0000",
+            ResDesc: "Successful",
+            TransDate: new Date().toISOString()
+                .replace(/[-:]/g, "")
+                .split(".")[0]
+        });
+
+    } catch (error) {
         console.error(error);
-        res.json({ success: false, message: "Database error" });
-        return;
+
+        return res.status(500).json({
+            ResCode: "9999",
+            ResDesc: "Database error"
+        });
     }
-    let successMsg = creditInfo.ResultDesc;
-    let successCode = successMsg === "Successful" ? "0000" : "9999";
-    // const jsonResponse = {
-    //     ResCode: successCode,
-    //     ResDesc: successMsg,
-    //     TransDate: "" + new Date().toISOString().replace(/[-:]/g, "").split(".")[0],
-    // }
-    if (sessions[code]) {
-        sessions[code].matched = true;
-        successMsg = "Successful";
-        successCode = "0000";
-    }
-    else {
-        successMsg = "Failure";
-        successCode = "9999";
-    }
-    res.json({ ResCode: successCode, ResDesc: successMsg, TransDate: "" + new Date().toISOString().replace(/[-:]/g, "").split(".")[0] })
 
 })
 
